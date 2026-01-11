@@ -1,146 +1,151 @@
-# UCP Demo - Flower Shop with AI Agent
+# UCP Demo: Understanding Google's Universal Commerce Protocol
 
-A demonstration of Google's Universal Commerce Protocol (UCP) using:
-- **UCP Server**: Official Python REST sample (flower shop)
-- **LLM**: Ollama (local, llama3.2)
-- **Agent**: LangChain with UCP tools
+A hands-on demonstration of **Google's Universal Commerce Protocol (UCP)** announced at NRF 2026.
 
-## Architecture
+> "UCP is an open-source standard designed to power the next generation of agentic commerce."
+> — Google Developers Blog
+
+This demo helps you understand how UCP works by running a complete AI shopping flow locally.
+
+---
+
+## What This Demo Shows
 
 ```
-+-------------------+     +-------------------+     +-------------------+
-|   User Chat       |---->|  LangChain        |---->|   UCP Server      |
-|   (Terminal)      |     |  Agent + Ollama   |     |  (Flower Shop)    |
-+-------------------+     +-------------------+     +-------------------+
-                                 |
-                                 v
-                          +-------------------+
-                          |     Ollama        |
-                          |   (llama3.2)      |
-                          +-------------------+
+┌─────────────────────────────────────────────────────────────────┐
+│  This is what Gemini + Walmart will look like at scale         │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│   ┌─────────────┐     ┌─────────────┐     ┌─────────────┐      │
+│   │    You      │────►│  AI Agent   │────►│  UCP Server │      │
+│   │  (Terminal) │     │  (LangChain)│     │(Flower Shop)│      │
+│   └─────────────┘     └──────┬──────┘     └─────────────┘      │
+│                              │                                   │
+│                              ▼                                   │
+│                       ┌─────────────┐                           │
+│                       │     LLM     │                           │
+│                       │Ollama/Gemini│                           │
+│                       └─────────────┘                           │
+│                                                                  │
+│   In production: Gemini talks to Walmart, Target, Shopify       │
+│   In this demo: Local LLM talks to Flower Shop                  │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-## Prerequisites
+---
 
-- Docker and Docker Compose
-- About 8GB disk space (for Ollama model)
+## UCP Partners (NRF 2026)
+
+This protocol was co-developed by Google with:
+
+| Category | Partners |
+|----------|----------|
+| **Retailers** | Walmart, Target, Best Buy, Macy's, Home Depot, Zalando, Flipkart |
+| **Platforms** | Shopify, Etsy, Wayfair |
+| **Payments** | PayPal, Visa, Mastercard, American Express, Stripe, Adyen |
+
+---
 
 ## Quick Start
 
-### Option 1: Docker Compose (Recommended)
+### Option 1: Local LLM (No API Key Required)
 
 ```bash
-# Start all services
+git clone https://github.com/digvijay17july/ucp-demo
+cd ucp-demo
 docker-compose up -d
-
-# Pull the LLM model (first time only)
-docker exec -it ucp-demo-ollama-1 ollama pull llama3.2
-
-# Run the agent
+docker exec -it ucp-demo-ollama-1 ollama pull qwen2.5:1.5b
 docker-compose run --rm agent
 ```
 
-### Option 2: Local Development
+### Option 2: Google Gemini
 
-1. **Install Ollama** (https://ollama.ai)
-   ```bash
-   ollama pull llama3.2
-   ```
+```bash
+export GOOGLE_API_KEY="your-api-key"
+docker-compose run --rm -e LLM_PROVIDER=gemini -e GOOGLE_API_KEY=$GOOGLE_API_KEY agent
+```
 
-2. **Start the UCP Server**
-   ```bash
-   cd samples/rest/python/server
+---
 
-   # Initialize database
-   mkdir -p /tmp/ucp_test
-   uv sync
-   uv run import_csv.py \
-       --products_db_path=/tmp/ucp_test/products.db \
-       --transactions_db_path=/tmp/ucp_test/transactions.db \
-       --data_dir=../test_data/flower_shop
+## UCP Endpoints Demonstrated
 
-   # Start server
-   uv run server.py \
-       --products_db_path=/tmp/ucp_test/products.db \
-       --transactions_db_path=/tmp/ucp_test/transactions.db \
-       --port=8182
-   ```
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/.well-known/ucp` | GET | Discovery - capabilities, payment handlers |
+| `/checkout-sessions` | POST | Create new checkout session |
+| `/checkout-sessions/{id}/line-items` | POST | Add items to cart |
+| `/checkout-sessions/{id}/discount` | POST | Apply discount codes |
+| `/checkout-sessions/{id}/complete` | POST | Complete purchase |
 
-3. **Run the Agent**
-   ```bash
-   cd agent
-   uv sync
-   uv run python -m shopping_agent
-   ```
+---
 
-## Available Agent Tools
+## How UCP Works
 
-| Tool | Description |
-|------|-------------|
-| `discover_merchant` | Get merchant capabilities and payment methods |
-| `list_products` | Show all available products |
-| `create_checkout` | Start a new cart with a product |
-| `add_to_cart` | Add more items to cart |
-| `view_cart` | See current cart contents |
-| `apply_discount_code` | Apply discount (try "10OFF") |
-| `complete_purchase` | Process payment and place order |
+### 1. Discovery
+```bash
+curl http://localhost:8182/.well-known/ucp
+```
+Returns merchant capabilities, supported payment handlers, and API version.
+
+### 2. Create Checkout
+```bash
+curl -X POST http://localhost:8182/checkout-sessions
+```
+Returns a session ID for the shopping cart.
+
+### 3. Add Items
+```bash
+curl -X POST http://localhost:8182/checkout-sessions/{id}/line-items \
+  -H "Content-Type: application/json" \
+  -d '{"product_id": "bouquet_roses", "quantity": 1}'
+```
+
+### 4. Complete Purchase
+```bash
+curl -X POST http://localhost:8182/checkout-sessions/{id}/complete \
+  -H "Content-Type: application/json" \
+  -d '{"payment_token": "tok_xxx"}'
+```
+
+---
 
 ## Project Structure
 
 ```
 ucp-demo/
-├── docker-compose.yml      # Docker orchestration
-├── Dockerfile.server       # UCP server container
-├── Dockerfile.agent        # Agent container
-├── sdk/python/             # Official UCP Python SDK
-├── samples/                # Official UCP samples
-│   └── rest/python/
-│       ├── server/         # Flower shop server
-│       └── test_data/      # Sample product data
-├── agent/                  # LangChain shopping agent
-│   ├── pyproject.toml
-│   └── shopping_agent/
-│       ├── __init__.py
-│       ├── __main__.py     # Entry point
-│       ├── agent.py        # LangChain agent setup
-│       ├── tools.py        # UCP tools for LangChain
-│       └── ucp_client.py   # UCP REST client
-└── scripts/
-    └── start-server.sh     # Server startup script
+├── docker-compose.yml          # Orchestration
+├── Dockerfile.server           # UCP server container
+├── Dockerfile.agent            # Agent container
+├── sdk/python/                 # Official Google UCP SDK
+├── samples/rest/python/        # Official UCP samples (flower shop)
+└── agent/shopping_agent/       # LangChain agent
+    ├── agent.py                # ReAct agent setup
+    ├── tools.py                # UCP tools for LangChain
+    └── ucp_client.py           # UCP REST client
 ```
 
-## UCP Endpoints Used
+---
 
-- `GET /.well-known/ucp` - Discovery (capabilities, payment handlers)
-- `POST /checkout-sessions` - Create checkout
-- `PUT /checkout-sessions/{id}` - Update checkout (add items, discounts)
-- `GET /checkout-sessions/{id}` - Get checkout state
-- `POST /checkout-sessions/{id}/complete` - Complete with payment
+## Why This Matters
 
-## Troubleshooting
+**Before UCP:** Every AI agent needs custom integrations for every merchant.
 
-**Ollama not responding:**
-```bash
-# Check if Ollama is running
-curl http://localhost:11434/api/tags
+**With UCP:** One protocol works with any UCP-compliant merchant.
 
-# Restart Ollama container
-docker-compose restart ollama
-```
+This is why Google co-developed UCP with Walmart, Target, and Shopify - to create an open standard that benefits the entire ecosystem, not just Google.
 
-**UCP Server errors:**
-```bash
-# Check server logs
-docker-compose logs ucp-server
-
-# Verify discovery endpoint
-curl http://localhost:8182/.well-known/ucp
-```
+---
 
 ## References
 
-- [UCP Specification](https://ucp.dev)
+- [UCP Specification](https://ucp.dev/)
+- [Google Developers Blog: Under the Hood](https://developers.googleblog.com/under-the-hood-universal-commerce-protocol-ucp/)
 - [UCP Python SDK](https://github.com/Universal-Commerce-Protocol/python-sdk)
-- [UCP Samples](https://github.com/Universal-Commerce-Protocol/samples)
-- [LangChain](https://python.langchain.com/)
-- [Ollama](https://ollama.ai)
+- [TechCrunch: Google UCP Announcement](https://techcrunch.com/2026/01/11/google-announces-a-new-protocol-to-facilitate-commerce-using-ai-agents/)
+- [CNBC: Google launches UCP](https://www.cnbc.com/2026/01/11/google-launches-universal-commerce-protocol-bets-on-ai-powered-retail.html)
+
+---
+
+## License
+
+This demo uses Google's official UCP SDK and samples. See individual directories for license information.
