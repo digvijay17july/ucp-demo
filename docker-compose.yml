@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  # UCP Flower Shop Server
+  ucp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    ports:
+      - "8182:8182"
+    volumes:
+      - ./data:/tmp/ucp_test
+    environment:
+      - PRODUCTS_DB_PATH=/tmp/ucp_test/products.db
+      - TRANSACTIONS_DB_PATH=/tmp/ucp_test/transactions.db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8182/.well-known/ucp"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Ollama LLM Server
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+  # Shopping Agent
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    depends_on:
+      ucp-server:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    environment:
+      - UCP_SERVER_URL=http://ucp-server:8182
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=qwen2.5:1.5b
+    stdin_open: true
+    tty: true
+
+volumes:
+  ollama_data:

@@ -1,0 +1,22 @@
+# Agent Dockerfile
+FROM python:3.13-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:$PATH"
+
+WORKDIR /app
+
+# Copy agent code
+COPY agent /app/agent
+
+# Install agent dependencies
+WORKDIR /app/agent
+RUN uv sync
+
+CMD ["uv", "run", "python", "-m", "shopping_agent"]

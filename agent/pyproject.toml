@@ -1,0 +1,16 @@
+[project]
+name = "shopping-agent"
+version = "0.1.0"
+description = "UCP Shopping Agent with LangChain + Ollama"
+requires-python = ">=3.11"
+dependencies = [
+    "langchain>=0.3.0",
+    "langchain-ollama>=0.3.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.0.0",
+    "rich>=13.0.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

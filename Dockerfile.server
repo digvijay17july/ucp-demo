@@ -1,0 +1,43 @@
+# UCP Server Dockerfile
+FROM python:3.13-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:$PATH"
+
+WORKDIR /app
+
+# Copy SDK first
+COPY sdk/python /app/sdk/python
+
+# Install SDK
+WORKDIR /app/sdk/python
+RUN uv sync
+
+# Copy server files
+COPY samples/rest/python/server /app/server
+COPY samples/rest/python/test_data /app/test_data
+
+# Fix the SDK path in pyproject.toml for Docker context
+WORKDIR /app/server
+RUN sed -i 's|../../../../sdk/python/|/app/sdk/python/|g' pyproject.toml
+
+# Install server dependencies
+RUN uv sync
+
+# Create data directory
+RUN mkdir -p /tmp/ucp_test
+
+# Copy startup script
+COPY scripts/start-server.sh /app/start-server.sh
+RUN chmod +x /app/start-server.sh
+
+EXPOSE 8182
+
+CMD ["/app/start-server.sh"]
